@@ -117,10 +117,25 @@ function playVoiceOnce(a, timesLeft) {
     showVoiceOverlay();
   });
 }
+var audioCtx = null;
+function beepFallback() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.resume) audioCtx.resume();
+    for (var i = 0; i < 3; i++) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.25;
+      o.connect(g); g.connect(audioCtx.destination);
+      var t = audioCtx.currentTime + i * 0.45;
+      o.start(t); o.stop(t + 0.35);
+    }
+  } catch (e) {}
+}
 function playVoice(force) {
   if (!force && voicePlayedFor === timerEndsAt && timerEndsAt) return;
   voicePlayedFor = timerEndsAt;
   try { if (navigator.vibrate) navigator.vibrate([300,120,300,120,300]); } catch (e) {}
+  beepFallback();
   loadVoice().then(function(a) {
     a.muted = false; a.volume = 1;
     playVoiceOnce(a, 3);
@@ -143,6 +158,10 @@ function unlockVoiceSync() {
 // כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
 document.getElementById('startBtn').onclick = function() {
   document.getElementById('startOverlay').classList.add('done');
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.resume) audioCtx.resume();
+  } catch (e) {}
   unlockVoiceSync();
   try {
     loadVoice().then(function(a) {
@@ -185,8 +204,7 @@ function scheduleEnd() {
   updateBadge();
   var check = function() {
     updateBadge();
-    var remainSec = Math.ceil((timerEndsAt - Date.now()) / 1000);
-    if (remainSec > 0 && (remainSec <= 10 || remainSec % 30 === 0))    if (timerEndsAt && Date.now() >= timerEndsAt) {
+    if (timerEndsAt && Date.now() >= timerEndsAt) {
       if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
       playVoice();
     }
