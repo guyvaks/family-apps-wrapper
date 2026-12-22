@@ -262,7 +262,7 @@ function scheduleEnd() {
 }
 window.addEventListener('message', function(e) {
   var d = e.data;
-  if (!d || d.source !== 'eye-drops') return;
+  if (!d || (d.source !== 'eye-drops' && d.source !== 'edna-eye-drops')) return;
   diag('message received type=' + d.type + ' origin=' + (e.origin || '?'));
   // האפליקציה רצה ב-iframe מקונן של Apps Script וה-origin משתנה
   // (script.google.com / *.googleusercontent.com); מסנן קשיח חסם הודעות.
