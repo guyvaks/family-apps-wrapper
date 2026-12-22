@@ -32,12 +32,15 @@
   #startBtn{font-size:34px;font-weight:800;padding:32px 28px;border:0;border-radius:24px;background:#0e7c9c;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25);cursor:pointer;max-width:92vw}
   #startOverlay .sub{font-size:18px;color:#555}
   #timerBadge{position:fixed;top:10px;inset-inline-start:10px;z-index:7;background:#0e7c9c;color:#fff;font-size:16px;font-weight:800;padding:8px 14px;border-radius:999px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  #testBtn{font-size:22px;font-weight:800;padding:18px 22px;border:3px solid #0e7c9c;border-radius:18px;background:#fff;color:#0e7c9c;cursor:pointer;max-width:92vw}
+  #diagStatus{position:fixed;bottom:0;left:0;right:0;z-index:9;background:rgba(0,0,0,.88);color:#7CFC9A;font-size:14px;line-height:1.5;padding:8px 12px;direction:ltr;text-align:left;font-family:monospace;white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:hidden}
 </style>
 </head>
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
-<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><div class="sub">טיפות עיניים – עדנה</div></div>
+<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><button id="testBtn">⏱️ בדיקת קול 10 שניות</button><div class="sub">טיפות עיניים – עדנה</div></div>
+<div id="diagStatus">diag: page loaded</div>
 <div id="timerBadge">⏳ טיימר פעיל</div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
@@ -49,6 +52,18 @@ setTimeout(function(){document.getElementById('loader').classList.add('done');do
 var timerEndsAt = 0, voicePlayedFor = 0, endTimeout = null, tickInterval = null;
 var wakeLock = null, wakeRetryInterval = null;
 var voiceAudio = null, voiceReady = null;
+var diagLines = [];
+function diag(msg) {
+  try {
+    var t = new Date();
+    var ts = ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
+    diagLines.push(ts + ' ' + msg);
+    if (diagLines.length > 8) diagLines = diagLines.slice(-8);
+    var el = document.getElementById('diagStatus');
+    if (el) el.textContent = diagLines.join('\n');
+  } catch (e) {}
+}
+diag('page loaded v17-diag');
 
 function loadVoice() {
   if (voiceReady) return voiceReady;
@@ -61,12 +76,15 @@ function loadVoice() {
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     voiceAudio = new Audio(URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'})));
     voiceAudio.preload = 'auto';
+    voiceAudio.addEventListener('playing', function(){ diag('voice playing event'); });
+    voiceAudio.addEventListener('error', function(){ diag('voice element error'); });
     voiceAudio.load();
+    diag('voice loaded bytes=' + bytes.length);
     return voiceAudio;
   });
   return voiceReady;
 }
-try { loadVoice().catch(function(){}); } catch (e) {}
+try { loadVoice().catch(function(err){ diag('voice load error: ' + (err && err.message || err)); }); } catch (e) { diag('voice load throw'); }
 
 
 function requestWakeLock() {
@@ -107,18 +125,22 @@ function playVoiceOnce(a, timesLeft) {
   try { a.pause(); } catch (e) {}
   try { a.currentTime = 0; } catch (e) {}
   a.muted = false; a.volume = 1;
+  diag('playVoiceOnce attempt left=' + timesLeft);
   a.onended = function() {
+    diag('voice ended left=' + timesLeft);
     if (timesLeft > 1) setTimeout(function(){ playVoiceOnce(a, timesLeft - 1); }, 400);
     else setTimeout(stopKeepAwake, 1000);
   };
   var p = a.play();
-  if (p && p.catch) p.catch(function(err) {
+  if (p && p.then) p.then(function(){ diag('play() resolved'); }).catch(function(err) {
+    diag('play() ERROR: ' + (err && err.name) + ' ' + (err && err.message || ''));
     voicePlayedFor = 0;
     showVoiceOverlay();
   });
 }
 var audioCtx = null;
 function beepFallback() {
+  diag('beepFallback ctx=' + (audioCtx ? audioCtx.state : 'none'));
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.resume) audioCtx.resume();
@@ -129,34 +151,38 @@ function beepFallback() {
       var t = audioCtx.currentTime + i * 0.45;
       o.start(t); o.stop(t + 0.35);
     }
-  } catch (e) {}
+    diag('beeps scheduled ctx=' + audioCtx.state);
+  } catch (e) { diag('beep ERROR: ' + (e && e.message || e)); }
 }
 function playVoice(force) {
-  if (!force && voicePlayedFor === timerEndsAt && timerEndsAt) return;
+  diag('playVoice force=' + !!force + ' endsAt=' + timerEndsAt + ' playedFor=' + voicePlayedFor);
+  if (!force && voicePlayedFor === timerEndsAt && timerEndsAt) { diag('playVoice skipped (already played)'); return; }
   voicePlayedFor = timerEndsAt;
   try { if (navigator.vibrate) navigator.vibrate([300,120,300,120,300]); } catch (e) {}
   beepFallback();
   loadVoice().then(function(a) {
     a.muted = false; a.volume = 1;
     playVoiceOnce(a, 3);
-  }).catch(function(err) { voicePlayedFor = 0; showVoiceOverlay(); });
+  }).catch(function(err) { diag('playVoice load ERROR: ' + (err && err.message || err)); voicePlayedFor = 0; showVoiceOverlay(); });
   setTimeout(stopKeepAwake, 45000);
 }
 // שחרור קול סינכרוני בתוך מחוות הלחיצה: iOS מרשה ניגון מאוחר יותר
 // רק לאלמנט שכבר נוגן מתוך לחיצה. אם מחכים ל-Promise של הטעינה,
 // ה-play הראשון קורה מחוץ למחווה ועלול להיחסם — ואז גם סוף הטיימר שקט.
 function unlockVoiceSync() {
+  diag('unlockVoiceSync audio=' + !!voiceAudio);
   if (!voiceAudio) return;
   try {
     voiceAudio.muted = false; voiceAudio.volume = 0;
     var p = voiceAudio.play();
     var done = function(){ try{voiceAudio.pause();voiceAudio.currentTime=0;voiceAudio.muted=false;voiceAudio.volume=1;}catch(e){} };
-    if (p && p.then) p.then(done).catch(done); else done();
-  } catch (e) {}
+    if (p && p.then) p.then(function(){ diag('unlock play resolved'); done(); }).catch(function(err){ diag('unlock play ERROR: ' + (err && err.name)); done(); }); else done();
+  } catch (e) { diag('unlock throw: ' + (e && e.message || e)); }
 }
 // מסך פתיחה: לחיצה אחת בדף העליון משחררת אודיו/וידאו באייפון,
 // כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
 document.getElementById('startBtn').onclick = function() {
+  diag('start tap');
   document.getElementById('startOverlay').classList.add('done');
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -176,6 +202,21 @@ document.getElementById('startBtn').onclick = function() {
   try { startKeepAwake(); } catch (e) {}
   // משהים מיד: השחרור נשמר, אבל לא משאירים מדיה מנוגנת לפני טיימר.
   setTimeout(function(){ if (!(timerEndsAt > Date.now())) stopKeepAwake(); }, 600);
+};
+document.getElementById('testBtn').onclick = function() {
+  diag('TEST 10s tap');
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.resume) audioCtx.resume();
+    diag('audioCtx state=' + audioCtx.state);
+  } catch (e) { diag('audioCtx ERROR: ' + (e && e.message || e)); }
+  unlockVoiceSync();
+  timerEndsAt = Date.now() + 10000;
+  voicePlayedFor = 0;
+  hideVoiceOverlay();
+  scheduleEnd();
+  try { startKeepAwake(); } catch (e) {}
+  diag('TEST timer set ends in 10s');
 };
 document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
@@ -198,13 +239,18 @@ function updateBadge() {
 // ספירה לאחור עצמאית במעטפת: בדיקה כל שנייה מרגע timer-start,
 // בלי להסתמך על timer-done מהאפליקציה או על setTimeout יחיד ארוך
 // (iOS עלול לעכב/להקפיא אותו). בסיום מנגנים מיד.
+var lastDiagSec = -1;
 function scheduleEnd() {
+  diag('scheduleEnd remain=' + Math.round((timerEndsAt - Date.now())/1000) + 's');
   if (endTimeout) clearTimeout(endTimeout);
   if (tickInterval) clearInterval(tickInterval);
   updateBadge();
   var check = function() {
     updateBadge();
+    var remainSec = Math.ceil((timerEndsAt - Date.now()) / 1000);
+    if (remainSec !== lastDiagSec && remainSec >= 0) { lastDiagSec = remainSec; diag('countdown ' + remainSec + 's'); }
     if (timerEndsAt && Date.now() >= timerEndsAt) {
+      diag('countdown reached 0 -> playVoice');
       if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
       playVoice();
     }
@@ -217,13 +263,14 @@ function scheduleEnd() {
 window.addEventListener('message', function(e) {
   var d = e.data;
   if (!d || d.source !== 'eye-drops') return;
+  diag('message received type=' + d.type + ' origin=' + (e.origin || '?'));
   // האפליקציה רצה ב-iframe מקונן של Apps Script וה-origin משתנה
   // (script.google.com / *.googleusercontent.com); מסנן קשיח חסם הודעות.
   // מקבלים לפי תגית המקור וסוג ההודעה, ודוחים רק origin זר מובהק.
   try {
     if (e.origin && e.origin !== 'null' &&
         !/google(usercontent)?\.com$/.test(new URL(e.origin).hostname) &&
-        e.origin !== location.origin) return;
+        e.origin !== location.origin) { diag('message REJECTED origin'); return; }
   } catch (err) {}
   if (d.type === 'timer-start' && d.endsAt) {
     timerEndsAt = +d.endsAt;
