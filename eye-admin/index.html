@@ -93,23 +93,13 @@ function loadKeepAudio() {
 try { loadKeepAudio().catch(function(){}); } catch (e) {}
 function requestWakeLock() {
   try {
-    // לולאת אודיו מקובץ (כמעט שקטה) כחיזוק: iOS לא נועל כשמדיה מנוגנת.
-    loadKeepAudio().then(function(a) {
-      a.muted = false; a.volume = 0.05;
-      var kp = a.play(); if (kp && kp.catch) kp.catch(function(){});
-    }).catch(function(){});
+    if (navigator.wakeLock && navigator.wakeLock.request && !wakeLock) {
+      navigator.wakeLock.request('screen').then(function(lock) {
+        wakeLock = lock;
+        try { lock.addEventListener('release', function(){ wakeLock = null; }); } catch (e) {}
+      }).catch(function(){ wakeLock = null; });
+    }
   } catch (e) {}
-  requestWakeLock();
-  // Wake Lock חוזר כל 10 שניות: אם iOS שחרר אותו, מבקשים שוב.
-  if (!wakeRetryInterval) {
-    wakeRetryInterval = setInterval(function() {
-      if (timerEndsAt > Date.now()) {
-        requestWakeLock();
-        try { if (noSleepVideo && noSleepVideo.paused) { var vp = noSleepVideo.play(); if (vp && vp.catch) vp.catch(function(){}); } } catch (e) {}
-        try { if (keepAudioEl && keepAudioEl.paused) { var ap = keepAudioEl.play(); if (ap && ap.catch) ap.catch(function(){}); } } catch (e) {}
-      }
-    }, 10000);
-  }
 }
 function startKeepAwake() {
   try {
@@ -235,6 +225,8 @@ function playVoice(force) {
   voicePlayedFor = timerEndsAt;
   try { if (navigator.vibrate) navigator.vibrate([300,120,300,120,300]); } catch (e) {}
   loadVoice().then(function(a) {
+    try { if (keepAudioEl) keepAudioEl.pause(); } catch (e) {}
+    try { if (noSleepVideo) noSleepVideo.pause(); } catch (e) {}
     a.muted = false; a.volume = 1;
     // הקול לא תלוי בהשלמת הצלצול: אם ה-AudioContext תקוע ב-iOS,
     // הצלצול עלול לא להסתיים והקול לא ינוגן. מנגנים במקביל עם השהיה קבועה.
@@ -334,8 +326,8 @@ window.addEventListener('message', function(e) {
     voicePlayedFor = 0;
     hideVoiceOverlay();
     try { loadVoice().catch(function(){}); } catch (err) {}
-    startKeepAwake();
     scheduleEnd();
+    try { startKeepAwake(); } catch (err) {}
   } else if (d.type === 'timer-cancel') {
     timerEndsAt = 0;
     hideVoiceOverlay();
