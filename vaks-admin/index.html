@@ -8,12 +8,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="קניות הוקסים">
 <meta name="theme-color" content="#EEF5FC">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="dns-prefetch" href="https://script.google.com">
 <style>
-  html, body { margin: 0; padding: 0; height: 100%; background: #EEF5FC; }
-  iframe { display: block; border: 0; width: 100%; height: 100dvh; }
+  html,body{margin:0;padding:0;height:100%;background:#EEF5FC;font-family:-apple-system,"Segoe UI",Arial,sans-serif}
+  iframe{display:block;border:0;width:100%;height:100dvh;opacity:0;transition:opacity .25s}
+  iframe.ready{opacity:1}
+  #loader{position:fixed;inset:0;background:#EEF5FC;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:2;transition:opacity .25s}
+  #loader.done{opacity:0;pointer-events:none}
+  .icon{font-size:52px}
+  .spinner{width:44px;height:44px;border-radius:50%;border:5px solid rgba(0,0,0,.12);border-top-color:#2E6DA4;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .msg{font-size:22px;font-weight:700;color:#333}
+  .sub{font-size:16px;color:#777}
 </style>
 </head>
 <body>
-<iframe src="https://script.google.com/macros/s/AKfycbxrGaQvxszS3fFhMcAi7duQ9OjTNhVHYOpaQRzUdl5aBPn2P46VcnLI6v5Iva-aCWDq/exec?k=d0e91814f99ab25752188f41ac0f551f" title="רשימת הקניות של הוקסים" allow="clipboard-write"></iframe>
+<div id="loader"><div class="icon">💙</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">רשימת הקניות של הוקסים</div></div>
+<iframe src="https://script.google.com/macros/s/AKfycbxrGaQvxszS3fFhMcAi7duQ9OjTNhVHYOpaQRzUdl5aBPn2P46VcnLI6v5Iva-aCWDq/exec?k=d0e91814f99ab25752188f41ac0f551f" title="רשימת הקניות של הוקסים" allow="clipboard-write" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
+<script>setTimeout(function(){document.getElementById('loader').classList.add('done');document.querySelector('iframe').classList.add('ready')},15000)</script>
 </body>
 </html>
