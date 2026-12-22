@@ -33,12 +33,14 @@
   #testVoiceBtn{font-size:24px;font-weight:800;padding:18px 24px;border:3px solid #0e7c9c;border-radius:20px;background:#fff;color:#0e7c9c;cursor:pointer;max-width:92vw}
   #testVoiceStatus{font-size:18px;font-weight:700;color:#555;min-height:24px}
   #startOverlay .sub{font-size:18px;color:#555}
+  #timerBadge{position:fixed;top:10px;inset-inline-start:10px;z-index:7;background:#0e7c9c;color:#fff;font-size:16px;font-weight:800;padding:8px 14px;border-radius:999px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
 <div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><button id="testVoiceBtn">🔊 בדיקת קול</button><div id="testVoiceStatus"></div><div class="sub">טיפות עיניים – עדנה</div></div>
+<div id="timerBadge">⏳ טיימר פעיל</div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
 setTimeout(function(){document.getElementById('loader').classList.add('done');document.querySelector('iframe').classList.add('ready')},15000);
@@ -46,7 +48,7 @@ setTimeout(function(){document.getElementById('loader').classList.add('done');do
 // ===== טיימר טיפה שנייה: שמירת מסך + קול מהדף העליון =====
 // בתוך ה-iframe של Apps Script האייפון חוסם Wake Lock/וידאו שקט,
 // לכן האפליקציה שולחת postMessage והמעטפת שומרת על המסך ומנגנת בסיום.
-var timerEndsAt = 0, voicePlayedFor = 0, endTimeout = null;
+var timerEndsAt = 0, voicePlayedFor = 0, endTimeout = null, tickInterval = null;
 var wakeLock = null, noSleepVideo = null;
 var keepAudioCtx = null, keepOsc = null, keepGain = null;
 var voiceAudio = null, voiceReady = null;
@@ -123,6 +125,9 @@ function startKeepAwake() {
 }
 function stopKeepAwake() {
   if (endTimeout) { clearTimeout(endTimeout); endTimeout = null; }
+  if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+  var badge = document.getElementById('timerBadge');
+  if (badge) badge.style.display = 'none';
   try { if (noSleepVideo) noSleepVideo.pause(); } catch (e) {}
   try { if (keepAudioCtx && keepAudioCtx.state === 'running') keepAudioCtx.suspend(); } catch (e) {}
   try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none'; } catch (e) {}
@@ -179,7 +184,10 @@ function playVoice(force) {
   try { if (navigator.vibrate) navigator.vibrate([300,120,300,120,300]); } catch (e) {}
   loadVoice().then(function(a) {
     a.muted = false; a.volume = 1;
-    playStrongChime(function(){ playVoiceOnce(a, 3); });
+    // הקול לא תלוי בהשלמת הצלצול: אם ה-AudioContext תקוע ב-iOS,
+    // הצלצול עלול לא להסתיים והקול לא ינוגן. מנגנים במקביל עם השהיה קבועה.
+    try { playStrongChime(function(){}); } catch (e) {}
+    setTimeout(function(){ playVoiceOnce(a, 3); }, 1200);
   }).catch(function() { voicePlayedFor = 0; showVoiceOverlay(); });
   setTimeout(stopKeepAwake, 45000);
 }
@@ -225,16 +233,50 @@ document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
   playVoice(true);
 };
+function fmtRemain(ms) {
+  var sec = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+}
+function updateBadge() {
+  var badge = document.getElementById('timerBadge');
+  if (!badge) return;
+  if (timerEndsAt > Date.now()) {
+    badge.textContent = '⏳ טיימר פעיל · ' + fmtRemain(timerEndsAt - Date.now());
+    badge.style.display = 'block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+// ספירה לאחור עצמאית במעטפת: בדיקה כל שנייה מרגע timer-start,
+// בלי להסתמך על timer-done מהאפליקציה או על setTimeout יחיד ארוך
+// (iOS עלול לעכב/להקפיא אותו). בסיום מנגנים מיד.
 function scheduleEnd() {
   if (endTimeout) clearTimeout(endTimeout);
-  var wait = timerEndsAt - Date.now();
-  if (wait <= 0) { playVoice(); return; }
-  endTimeout = setTimeout(playVoice, wait);
+  if (tickInterval) clearInterval(tickInterval);
+  updateBadge();
+  var check = function() {
+    updateBadge();
+    if (timerEndsAt && Date.now() >= timerEndsAt) {
+      if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+      playVoice();
+    }
+  };
+  if (timerEndsAt - Date.now() <= 0) { check(); return; }
+  tickInterval = setInterval(check, 1000);
+  // גיבוי נוסף למקרה שה-interval נחסם
+  endTimeout = setTimeout(check, Math.max(0, timerEndsAt - Date.now()) + 500);
 }
 window.addEventListener('message', function(e) {
-  if (!/^https:\/\/([a-z0-9-]+\.)*google(usercontent)?\.com$/.test(e.origin)) return;
   var d = e.data;
   if (!d || d.source !== 'eye-drops') return;
+  // האפליקציה רצה ב-iframe מקונן של Apps Script וה-origin משתנה
+  // (script.google.com / *.googleusercontent.com); מסנן קשיח חסם הודעות.
+  // מקבלים לפי תגית המקור וסוג ההודעה, ודוחים רק origin זר מובהק.
+  try {
+    if (e.origin && e.origin !== 'null' &&
+        !/google(usercontent)?\.com$/.test(new URL(e.origin).hostname) &&
+        e.origin !== location.origin) return;
+  } catch (err) {}
   if (d.type === 'timer-start' && d.endsAt) {
     timerEndsAt = +d.endsAt;
     voicePlayedFor = 0;
