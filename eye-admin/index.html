@@ -30,13 +30,15 @@
   #startOverlay{position:fixed;inset:0;background:#eef6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:6;padding:24px;text-align:center}
   #startOverlay.done{display:none}
   #startBtn{font-size:34px;font-weight:800;padding:32px 28px;border:0;border-radius:24px;background:#0e7c9c;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25);cursor:pointer;max-width:92vw}
+  #testVoiceBtn{font-size:24px;font-weight:800;padding:18px 24px;border:3px solid #0e7c9c;border-radius:20px;background:#fff;color:#0e7c9c;cursor:pointer;max-width:92vw}
+  #testVoiceStatus{font-size:18px;font-weight:700;color:#555;min-height:24px}
   #startOverlay .sub{font-size:18px;color:#555}
 </style>
 </head>
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
-<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><div class="sub">טיפות עיניים – עדנה</div></div>
+<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><button id="testVoiceBtn">🔊 בדיקת קול</button><div id="testVoiceStatus"></div><div class="sub">טיפות עיניים – עדנה</div></div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
 setTimeout(function(){document.getElementById('loader').classList.add('done');document.querySelector('iframe').classList.add('ready')},15000);
@@ -181,6 +183,26 @@ function playVoice(force) {
   }).catch(function() { voicePlayedFor = 0; showVoiceOverlay(); });
   setTimeout(stopKeepAwake, 45000);
 }
+// בדיקת קול: מנגנת מיד את קול גיא בעוצמה מלאה, דרך אותו אלמנט
+// voiceAudio בדיוק שסוף הטיימר מנגן דרכו (loadVoice מחזיר מופע יחיד).
+document.getElementById('testVoiceBtn').onclick = function() {
+  var status = document.getElementById('testVoiceStatus');
+  status.textContent = 'מנגן… 🔊';
+  var playNow = function(a) {
+    try { a.pause(); } catch (e) {}
+    try { a.currentTime = 0; } catch (e) {}
+    a.muted = false; a.volume = 1;
+    a.onended = function(){ status.textContent = 'הקול נוגן ✓'; };
+    var p = a.play();
+    if (p && p.catch) p.catch(function(err) {
+      status.textContent = 'הניגון נחסם: ' + (err && err.name ? err.name : err);
+    });
+  };
+  if (voiceAudio) playNow(voiceAudio);
+  else loadVoice().then(playNow).catch(function(err) {
+    status.textContent = 'טעינת הקול נכשלה: ' + (err && err.message ? err.message : err);
+  });
+};
 // מסך פתיחה: לחיצה אחת בדף העליון משחררת אודיו/וידאו באייפון,
 // כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
 document.getElementById('startBtn').onclick = function() {
