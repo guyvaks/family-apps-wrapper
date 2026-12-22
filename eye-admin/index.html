@@ -32,15 +32,12 @@
   #startBtn{font-size:34px;font-weight:800;padding:32px 28px;border:0;border-radius:24px;background:#0e7c9c;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25);cursor:pointer;max-width:92vw}
   #startOverlay .sub{font-size:18px;color:#555}
   #timerBadge{position:fixed;top:10px;inset-inline-start:10px;z-index:7;background:#0e7c9c;color:#fff;font-size:16px;font-weight:800;padding:8px 14px;border-radius:999px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-  #testBtn{font-size:22px;font-weight:800;padding:18px 22px;border:3px solid #0e7c9c;border-radius:18px;background:#fff;color:#0e7c9c;cursor:pointer;max-width:92vw}
-  #diagStatus{position:fixed;bottom:0;left:0;right:0;z-index:9;background:rgba(0,0,0,.88);color:#7CFC9A;font-size:14px;line-height:1.5;padding:8px 12px;direction:ltr;text-align:left;font-family:monospace;white-space:pre-wrap;word-break:break-word;max-height:38vh;overflow:hidden}
 </style>
 </head>
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
-<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><button id="testBtn">⏱️ בדיקת קול 10 שניות</button><div class="sub">טיפות עיניים – עדנה</div></div>
-<div id="diagStatus">diag: page loaded</div>
+<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><div class="sub">טיפות עיניים – עדנה</div></div>
 <div id="timerBadge">⏳ טיימר פעיל</div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
@@ -52,18 +49,7 @@ setTimeout(function(){document.getElementById('loader').classList.add('done');do
 var timerEndsAt = 0, voicePlayedFor = 0, endTimeout = null, tickInterval = null;
 var wakeLock = null, wakeRetryInterval = null;
 var voiceAudio = null, voiceReady = null;
-var diagLines = [];
-function diag(msg) {
-  try {
-    var t = new Date();
-    var ts = ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
-    diagLines.push(ts + ' ' + msg);
-    if (diagLines.length > 8) diagLines = diagLines.slice(-8);
-    var el = document.getElementById('diagStatus');
-    if (el) el.textContent = diagLines.join('\n');
-  } catch (e) {}
-}
-diag('page loaded v17-diag');
+function diag(msg) {}
 
 function loadVoice() {
   if (voiceReady) return voiceReady;
@@ -203,21 +189,6 @@ document.getElementById('startBtn').onclick = function() {
   // משהים מיד: השחרור נשמר, אבל לא משאירים מדיה מנוגנת לפני טיימר.
   setTimeout(function(){ if (!(timerEndsAt > Date.now())) stopKeepAwake(); }, 600);
 };
-document.getElementById('testBtn').onclick = function() {
-  diag('TEST 10s tap');
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.resume) audioCtx.resume();
-    diag('audioCtx state=' + audioCtx.state);
-  } catch (e) { diag('audioCtx ERROR: ' + (e && e.message || e)); }
-  unlockVoiceSync();
-  timerEndsAt = Date.now() + 10000;
-  voicePlayedFor = 0;
-  hideVoiceOverlay();
-  scheduleEnd();
-  try { startKeepAwake(); } catch (e) {}
-  diag('TEST timer set ends in 10s');
-};
 document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
   playVoice(true);
@@ -239,7 +210,6 @@ function updateBadge() {
 // ספירה לאחור עצמאית במעטפת: בדיקה כל שנייה מרגע timer-start,
 // בלי להסתמך על timer-done מהאפליקציה או על setTimeout יחיד ארוך
 // (iOS עלול לעכב/להקפיא אותו). בסיום מנגנים מיד.
-var lastDiagSec = -1;
 function scheduleEnd() {
   diag('scheduleEnd remain=' + Math.round((timerEndsAt - Date.now())/1000) + 's');
   if (endTimeout) clearTimeout(endTimeout);
@@ -248,7 +218,6 @@ function scheduleEnd() {
   var check = function() {
     updateBadge();
     var remainSec = Math.ceil((timerEndsAt - Date.now()) / 1000);
-    if (remainSec !== lastDiagSec && remainSec >= 0) { lastDiagSec = remainSec; diag('countdown ' + remainSec + 's'); }
     if (timerEndsAt && Date.now() >= timerEndsAt) {
       diag('countdown reached 0 -> playVoice');
       if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
