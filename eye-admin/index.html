@@ -82,7 +82,7 @@ function loadKeepAudio() {
     var bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     keepAudioEl = new Audio(URL.createObjectURL(new Blob([bytes], {type:'audio/wav'})));
-    keepAudioEl.loop = true; keepAudioEl.volume = 0.05; keepAudioEl.muted = false;
+    keepAudioEl.loop = true; keepAudioEl.volume = 0.001; keepAudioEl.muted = false;
     keepAudioEl.preload = 'auto'; keepAudioEl.load();
     return keepAudioEl;
   });
@@ -108,7 +108,7 @@ function startKeepAwake() {
       // לא מושתק, בעוצמה נמוכה מאוד: iOS מתייחס לזה כמדיה מנוגנת ולא נועל.
       noSleepVideo.removeAttribute('muted');
       noSleepVideo.muted = false;
-      noSleepVideo.volume = 0.05;
+      noSleepVideo.volume = 0.001;
       noSleepVideo.loop = true;
       noSleepVideo.style.cssText = 'position:fixed;width:56px;height:56px;opacity:.9;pointer-events:none;bottom:12px;inset-inline-end:12px;z-index:8;border-radius:12px;background:#0e7c9c;box-shadow:0 4px 14px rgba(0,0,0,.3)';
       noSleepVideo.src = VIDEO_SRC;
@@ -125,7 +125,7 @@ function startKeepAwake() {
       if (!keepAudioCtx) {
         keepAudioCtx = new AC();
         keepGain = keepAudioCtx.createGain();
-        keepGain.gain.value = 0.001;
+        keepGain.gain.value = 0.0001;
         keepOsc = keepAudioCtx.createOscillator();
         keepOsc.type = 'sine';
         keepOsc.frequency.value = 60;
@@ -147,11 +147,11 @@ function startKeepAwake() {
     // אם האלמנט כבר נטען, מנגנים מיד בתוך מחוות הלחיצה עצמה;
     // ניגון שמתחיל רק אחרי Promise עלול להיחסם באייפון.
     if (keepAudioEl) {
-      keepAudioEl.muted = false; keepAudioEl.volume = 0.05;
+      keepAudioEl.muted = false; keepAudioEl.volume = 0.001;
       var kp0 = keepAudioEl.play(); if (kp0 && kp0.catch) kp0.catch(function(){});
     } else {
       loadKeepAudio().then(function(a) {
-        a.muted = false; a.volume = 0.05;
+        a.muted = false; a.volume = 0.001;
         var kp = a.play(); if (kp && kp.catch) kp.catch(function(){});
       }).catch(function(){});
     }
