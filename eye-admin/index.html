@@ -62,7 +62,6 @@ function loadVoice() {
     voiceAudio = new Audio(URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'})));
     voiceAudio.preload = 'auto';
     voiceAudio.load();
-    voiceAudio.onended = stopKeepAwake;
     return voiceAudio;
   });
   return voiceReady;
@@ -134,22 +133,53 @@ function showVoiceOverlay() {
 function hideVoiceOverlay() {
   document.getElementById('voiceOverlay').style.display = 'none';
 }
-function playVoice() {
-  if (voicePlayedFor === timerEndsAt && timerEndsAt) return;
+function playStrongChime(done) {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { done(); return; }
+    if (!keepAudioCtx) keepAudioCtx = new AC();
+    var ctx = keepAudioCtx;
+    var start = function() {
+      try {
+        var t0 = ctx.currentTime + 0.05;
+        [0, 0.35, 0.7].forEach(function(off) {
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = 1046;
+          g.gain.setValueAtTime(0.0001, t0 + off);
+          g.gain.exponentialRampToValueAtTime(0.9, t0 + off + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.28);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t0 + off); o.stop(t0 + off + 0.3);
+        });
+        setTimeout(done, 1150);
+      } catch (e) { done(); }
+    };
+    if (ctx.state === 'suspended') ctx.resume().then(start).catch(start); else start();
+  } catch (e) { done(); }
+}
+function playVoiceOnce(a, timesLeft) {
+  try { a.pause(); } catch (e) {}
+  try { a.currentTime = 0; } catch (e) {}
+  a.muted = false; a.volume = 1;
+  a.onended = function() {
+    if (timesLeft > 1) setTimeout(function(){ playVoiceOnce(a, timesLeft - 1); }, 400);
+    else setTimeout(stopKeepAwake, 1000);
+  };
+  var p = a.play();
+  if (p && p.catch) p.catch(function() {
+    voicePlayedFor = 0;
+    showVoiceOverlay();
+  });
+}
+function playVoice(force) {
+  if (!force && voicePlayedFor === timerEndsAt && timerEndsAt) return;
   voicePlayedFor = timerEndsAt;
-  try { if (navigator.vibrate) navigator.vibrate([250,120,250]); } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([300,120,300,120,300]); } catch (e) {}
   loadVoice().then(function(a) {
-    try { a.currentTime = 0; } catch (e) {}
     a.muted = false; a.volume = 1;
-    var p = a.play();
-    if (p && p.catch) p.catch(function() {
-      // ניגון בלי מחווה נחסם — כפתור גדול ללחיצה אחת.
-      voicePlayedFor = 0;
-      showVoiceOverlay();
-    });
+    playStrongChime(function(){ playVoiceOnce(a, 3); });
   }).catch(function() { voicePlayedFor = 0; showVoiceOverlay(); });
-  // שחרור שמירת המסך גם אם הקול לא הסתיים כרגיל.
-  setTimeout(stopKeepAwake, 20000);
+  setTimeout(stopKeepAwake, 45000);
 }
 // מסך פתיחה: לחיצה אחת בדף העליון משחררת אודיו/וידאו באייפון,
 // כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
@@ -158,7 +188,7 @@ document.getElementById('startBtn').onclick = function() {
   try {
     loadVoice().then(function(a) {
       try {
-        a.muted = true; a.volume = 0;
+        a.muted = false; a.volume = 0;
         var p = a.play();
         var done = function(){ try{a.pause();a.currentTime=0;a.muted=false;a.volume=1;}catch(e){} };
         if (p && p.then) p.then(done).catch(done); else done();
@@ -171,7 +201,7 @@ document.getElementById('startBtn').onclick = function() {
 };
 document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
-  playVoice();
+  playVoice(true);
 };
 function scheduleEnd() {
   if (endTimeout) clearTimeout(endTimeout);
