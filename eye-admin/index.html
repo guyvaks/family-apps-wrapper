@@ -27,11 +27,16 @@
   .sub{font-size:16px;color:#777}
   #voiceOverlay{position:fixed;inset:0;background:rgba(20,60,40,.55);display:none;align-items:center;justify-content:center;z-index:5;padding:20px}
   #voiceOverlay button{font-size:30px;font-weight:800;padding:28px 24px;border:0;border-radius:20px;background:#eafaf1;color:#1e6b47;box-shadow:0 8px 30px rgba(0,0,0,.3);cursor:pointer}
+  #startOverlay{position:fixed;inset:0;background:#eef6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:6;padding:24px;text-align:center}
+  #startOverlay.done{display:none}
+  #startBtn{font-size:34px;font-weight:800;padding:32px 28px;border:0;border-radius:24px;background:#0e7c9c;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25);cursor:pointer;max-width:92vw}
+  #startOverlay .sub{font-size:18px;color:#555}
 </style>
 </head>
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
+<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><div class="sub">טיפות עיניים – עדנה</div></div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
 setTimeout(function(){document.getElementById('loader').classList.add('done');document.querySelector('iframe').classList.add('ready')},15000);
@@ -146,6 +151,24 @@ function playVoice() {
   // שחרור שמירת המסך גם אם הקול לא הסתיים כרגיל.
   setTimeout(stopKeepAwake, 20000);
 }
+// מסך פתיחה: לחיצה אחת בדף העליון משחררת אודיו/וידאו באייפון,
+// כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
+document.getElementById('startBtn').onclick = function() {
+  document.getElementById('startOverlay').classList.add('done');
+  try {
+    loadVoice().then(function(a) {
+      try {
+        a.muted = true; a.volume = 0;
+        var p = a.play();
+        var done = function(){ try{a.pause();a.currentTime=0;a.muted=false;a.volume=1;}catch(e){} };
+        if (p && p.then) p.then(done).catch(done); else done();
+      } catch (e) {}
+    }).catch(function(){});
+  } catch (e) {}
+  try { startKeepAwake(); } catch (e) {}
+  // משהים מיד: השחרור נשמר, אבל לא משאירים מדיה מנוגנת לפני טיימר.
+  setTimeout(function(){ if (!(timerEndsAt > Date.now())) stopKeepAwake(); }, 600);
+};
 document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
   playVoice();
