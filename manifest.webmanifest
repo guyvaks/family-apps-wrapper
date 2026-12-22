@@ -8,12 +8,12 @@
  "theme_color": "#eef6f8",
  "icons": [
   {
-   "src": "icons/eye-180.png",
+   "src": "https://lh3.googleusercontent.com/d/1blrMdhFXNWJbsfYD1nKDwIzzyfLNwDVf=w180",
    "sizes": "180x180",
    "type": "image/png"
   },
   {
-   "src": "icons/eye-512.png",
+   "src": "https://lh3.googleusercontent.com/d/1r0AMb_c7kVwOC6sDku5Tnxz8uLOkb_Bd=w512",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
