@@ -158,10 +158,17 @@ function startKeepAwake() {
   } catch (e) {}
   try {
     // לולאת אודיו מקובץ (כמעט שקטה) כחיזוק: iOS לא נועל כשמדיה מנוגנת.
-    loadKeepAudio().then(function(a) {
-      a.muted = false; a.volume = 0.05;
-      var kp = a.play(); if (kp && kp.catch) kp.catch(function(){});
-    }).catch(function(){});
+    // אם האלמנט כבר נטען, מנגנים מיד בתוך מחוות הלחיצה עצמה;
+    // ניגון שמתחיל רק אחרי Promise עלול להיחסם באייפון.
+    if (keepAudioEl) {
+      keepAudioEl.muted = false; keepAudioEl.volume = 0.05;
+      var kp0 = keepAudioEl.play(); if (kp0 && kp0.catch) kp0.catch(function(){});
+    } else {
+      loadKeepAudio().then(function(a) {
+        a.muted = false; a.volume = 0.05;
+        var kp = a.play(); if (kp && kp.catch) kp.catch(function(){});
+      }).catch(function(){});
+    }
   } catch (e) {}
   requestWakeLock();
   // Wake Lock חוזר כל 10 שניות: אם iOS שחרר אותו, מבקשים שוב.
@@ -271,9 +278,23 @@ document.getElementById('testVoiceBtn').onclick = function() {
     status.textContent = 'טעינת הקול נכשלה: ' + (err && err.message ? err.message : err);
   });
 };
+// שחרור קול סינכרוני בתוך מחוות הלחיצה: iOS מרשה ניגון מאוחר יותר
+// רק לאלמנט שכבר נוגן מתוך לחיצה. אם מחכים ל-Promise של הטעינה,
+// ה-play הראשון קורה מחוץ למחווה ועלול להיחסם — ואז גם סוף הטיימר שקט.
+function unlockVoiceSync() {
+  if (!voiceAudio) { diag('קול עוד לא נטען לשחרור'); return; }
+  try {
+    voiceAudio.muted = false; voiceAudio.volume = 0;
+    var p = voiceAudio.play();
+    var done = function(){ try{voiceAudio.pause();voiceAudio.currentTime=0;voiceAudio.muted=false;voiceAudio.volume=1;}catch(e){} };
+    if (p && p.then) p.then(function(){ diag('קול שוחרר בלחיצה ✓'); done(); }).catch(function(err){ diag('שחרור קול נחסם: ' + (err && err.name ? err.name : err)); done(); });
+    else done();
+  } catch (e) { diag('שחרור קול נכשל'); }
+}
 // בדיקת טיימר 10 שניות: מדמה timer-start מקומי בלי האפליקציה.
 document.getElementById('testTimerBtn').onclick = function() {
   diag('בדיקת טיימר 10 שניות התחילה');
+  unlockVoiceSync();
   document.getElementById('startOverlay').classList.add('done');
   timerEndsAt = Date.now() + 10000;
   voicePlayedFor = 0;
@@ -286,6 +307,7 @@ document.getElementById('testTimerBtn').onclick = function() {
 // כדי שבסוף הטיימר הקול יישמע והמסך יישאר דולק בלי מחווה נוספת.
 document.getElementById('startBtn').onclick = function() {
   document.getElementById('startOverlay').classList.add('done');
+  unlockVoiceSync();
   try {
     loadVoice().then(function(a) {
       try {
