@@ -1,0 +1,22 @@
+{
+ "name": "טיפות עדנה",
+ "short_name": "טיפות עדנה",
+ "start_url": ".",
+ "scope": ".",
+ "display": "standalone",
+ "background_color": "#eef6f8",
+ "theme_color": "#eef6f8",
+ "icons": [
+  {
+   "src": "../icons/eye-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "../icons/eye-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}
