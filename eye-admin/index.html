@@ -37,8 +37,7 @@
 <body>
 <div id="loader"><div class="icon">💧</div><div class="spinner"></div><div class="msg">טוען…</div><div class="sub">טיפות עיניים – עדנה</div></div>
 <iframe src="https://script.google.com/macros/s/AKfycbx8QWdbcoP5J4k0PJXTxThomB0At69p65oXMyN5FO9nct75Ehv4R5e5JONxYcEKMk-_VA/exec?k=a3c1e9179035fd66365a5b1f75fa243f" title="טיפות עיניים – עדנה" allow="clipboard-write; wake-lock" onload="document.getElementById('loader').classList.add('done');this.classList.add('ready')"></iframe>
-<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><button id="testPopupBtn" style="font-size:22px;font-weight:800;padding:18px 22px;border:0;border-radius:18px;background:#fff;color:#0e7c9c;box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer">🧪 בדיקת פופאפ+טיימר</button><div class="sub">טיפות עיניים – עדנה</div></div>
-<div id="testPopup" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:8;padding:20px"><div style="background:#fff;border-radius:24px;padding:28px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.35)"><div style="font-size:28px;font-weight:800;margin-bottom:8px">הגיע הזמן 💧</div><div style="font-size:22px;margin-bottom:22px">דטמיצין — 2 טיפות</div><button id="testFirstDropBtn" style="display:block;width:100%;font-size:26px;font-weight:800;padding:20px;border:0;border-radius:18px;background:#0e7c9c;color:#fff;margin-bottom:12px;cursor:pointer">שמתי טיפה ראשונה 💧</button><button id="testSnoozeBtn" style="display:block;width:100%;font-size:20px;font-weight:700;padding:16px;border:0;border-radius:16px;background:#eef6f8;color:#333;margin-bottom:10px;cursor:pointer">תזכירי לי בעוד 10 דקות</button><button id="testCloseBtn" style="display:block;width:100%;font-size:20px;font-weight:700;padding:16px;border:0;border-radius:16px;background:#eee;color:#333;cursor:pointer">סגירה</button></div></div>
+<div id="startOverlay"><div class="icon">💧</div><button id="startBtn">לחצי כאן להתחיל 💧</button><div class="sub">טיפות עיניים – עדנה</div></div>
 <div id="timerBadge">⏳ טיימר פעיל</div>
 <div id="voiceOverlay"><button id="voiceBtn">✅ אפשר לשים טיפה שנייה<br>לחצי לשמיעת הקול</button></div>
 <script>
@@ -190,22 +189,6 @@ document.getElementById('startBtn').onclick = function() {
   // משהים מיד: השחרור נשמר, אבל לא משאירים מדיה מנוגנת לפני טיימר.
   setTimeout(function(){ if (!(timerEndsAt > Date.now())) stopKeepAwake(); }, 600);
 };
-document.getElementById('testPopupBtn').onclick = function() {
-  try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.resume) audioCtx.resume(); } catch (e) {}
-  unlockVoiceSync();
-  document.getElementById('startOverlay').classList.add('done');
-  document.getElementById('testPopup').style.display = 'flex';
-};
-document.getElementById('testFirstDropBtn').onclick = function() {
-  try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.resume) audioCtx.resume(); } catch (e) {}
-  unlockVoiceSync();
-  document.getElementById('testPopup').style.display = 'none';
-  timerEndsAt = Date.now() + 180000; voicePlayedFor = 0; hideVoiceOverlay();
-  try { loadVoice().catch(function(){}); } catch (e) {}
-  scheduleEnd(); try { startKeepAwake(); } catch (e) {}
-};
-document.getElementById('testSnoozeBtn').onclick = function() { document.getElementById('testPopup').style.display = 'none'; };
-document.getElementById('testCloseBtn').onclick = function() { document.getElementById('testPopup').style.display = 'none'; };
 document.getElementById('voiceBtn').onclick = function() {
   hideVoiceOverlay();
   playVoice(true);
